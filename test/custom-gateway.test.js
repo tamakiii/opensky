@@ -217,3 +217,15 @@ test("a local gateway gets the transcript, tools and updated image, and cannot r
   assert.equal(requests.length, 3);
   assert.equal(requests.at(-1).path, "/redirect/chat/completions");
 });
+
+test("a small Qwen3-VL model on one's own server takes Opensky's own requests", () => {
+  const { speaksLocally, serverRoot } = require("../app/providers");
+  assert.equal(speaksLocally("custom", "qwen3-vl-4b"), true);
+  assert.equal(speaksLocally("custom", "Qwen3-VL-2B-Instruct"), true);
+  assert.equal(speaksLocally("custom", "qwen3.5-35b"), false);
+  assert.equal(speaksLocally("ollama", "qwen3-vl-4b"), false);
+  assert.equal(speaksLocally("custom", undefined), false);
+  assert.equal(serverRoot("http://127.0.0.1:8250/v1"), "http://127.0.0.1:8250");
+  assert.equal(serverRoot("http://127.0.0.1:8250/v1/"), "http://127.0.0.1:8250");
+  assert.equal(serverRoot("http://127.0.0.1:8250"), "http://127.0.0.1:8250");
+});

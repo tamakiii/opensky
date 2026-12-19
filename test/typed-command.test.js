@@ -42,6 +42,7 @@ function loadCommand(t, Client, driver = {}, cursor) {
     availableKey: () => "chatgpt",
     readKey: () => "",
     modelSettings: () => ({}),
+    speaksLocally: () => false,
     slots: {},
   });
   stub("../app/codex", { Subscription: Client });

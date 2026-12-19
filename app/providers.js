@@ -111,6 +111,13 @@ function modelSettings(config, env = process.env) {
     ...config.models,
   };
 }
+// A small Qwen3-VL model on a server of one's own takes the requests Opensky's
+// own server gets: four steps at most, held to a schema, and an end when it
+// asks for the same step twice. Asked for tool calls, it clicks until it pauses.
+function speaksLocally(id, model) {
+  return id === "custom" && /^qwen3-vl-/i.test(model || "");
+}
+const serverRoot = (baseUrl) => baseUrl.replace(/\/v1\/?$/, "");
 // A custom key only applies to its configured root, including any tenant path.
 function customEnvRoot(env) {
   if (!env.OPENSKY_CUSTOM_API_KEY || !env.OPENSKY_CUSTOM_BASE_URL) return "";
@@ -312,6 +319,8 @@ module.exports = {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
+  speaksLocally,
+  serverRoot,
   credentials,
   readKey,
   saveConfig,

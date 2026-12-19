@@ -62,6 +62,8 @@ const {
   takeProviderEnvironment,
   availableKey,
   modelSettings,
+  speaksLocally,
+  serverRoot,
   credentials,
   readKey,
   saveConfig,
@@ -1759,6 +1761,8 @@ function connect() {
   clearTimeout(idleTimer);
   if (live) return live;
   const mode = provider();
+  const model = modelSettings(config, providerEnv)[mode];
+  const local = speaksLocally(mode, model);
   const key = apiKey();
   if (slots[mode] && mode !== "custom" && !key)
     throw Error("Check your " + serviceName(mode) + " API key.");
@@ -1777,7 +1781,7 @@ function connect() {
     trustedrouter: TrustedRouter,
     vercel: Vercel,
     deepseek: DeepSeek,
-    custom: CustomGateway,
+    custom: local ? LocalVision : CustomGateway,
   }[mode];
   let settled;
   // Only when a request is on its way. While somebody is still talking, the
@@ -1791,10 +1795,11 @@ function connect() {
   return (live = new Client(key, {
     prepare,
     tr: trace,
-    provider: mode,
-    model: modelSettings(config, providerEnv)[mode],
+    provider: local ? "here" : mode,
+    model,
     ...(mode === "custom" ? { baseUrl: config.customBaseUrl } : {}),
     ...(mode === "here" ? { server: () => onDevice.start() } : {}),
+    ...(local ? { server: async () => serverRoot(config.customBaseUrl) } : {}),
     speed: config.speed,
     selected: (model) => {
       chosen = model;
