@@ -349,7 +349,7 @@ const guard = new Guard({
     const spoken = await canHearAnswer(proposal.signal);
     if (config.speakReplies) {
       const words = question(proposal, tr, { voice: spoken });
-      say([words.title, spoken ? "Say allow or cancel." : ""].filter(Boolean).join(". "));
+      say([words.title, spoken ? "Say allow or cancel." : ""].filter(Boolean).join(" "));
     }
     const front = mac ? keepFront({ read: frontApp, delay }) : null;
     let allowed;
@@ -1141,9 +1141,9 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
-// With Keep listening on, a pause or an error leaves the microphone on, so
-// that someone who uses Opensky by voice alone can go on by voice. A stop the
-// person asked for, which carries no message, still ends listening.
+// With keepListening on, a pause or an error starts listening again 1.5 s
+// after the stop, so that someone who uses Opensky by voice alone can go on by
+// voice. A stop the person asked for carries no message and ends listening.
 let relisten;
 function stop(message = "") {
   clearTimeout(relisten);
