@@ -1122,7 +1122,13 @@ function cancel() {
   ui("cancel");
   if (!numbers.active) clearOverlay();
 }
+// With Keep listening on, a pause or an error leaves the microphone on, so
+// that someone who uses Opensky by voice alone can go on by voice. A stop the
+// person asked for, which carries no message, still ends listening.
+let relisten;
 function stop(message = "") {
+  clearTimeout(relisten);
+  const listening = voice;
   numbers.clear();
   shortcuts.reset();
   clearTimeout(idleTimer);
@@ -1141,6 +1147,8 @@ function stop(message = "") {
   globalShortcut.unregister("Escape");
   ui("reset");
   if (message) problem(message);
+  if (message && listening && config.keepListening)
+    relisten = setTimeout(() => ui("listen"), 1500);
 }
 function listeningTip() {
   return liveModels[provider()] || provider() === "minicpm"
