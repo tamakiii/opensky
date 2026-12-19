@@ -480,6 +480,14 @@ class Desktop:
         # After a review, only discard input up to the approval itself.
         self.activity.settle(time.monotonic(), 0 if message.get("reviewed") else 0.3)
 
+    def stream_scale(self, axis):
+        # GNOME takes absolute motion in the stream's pixels, which are
+        # physical pixels on a scaled display; input here is logical.
+        if not self.sample:
+            return 1.0
+        caps = self.sample.get_caps().get_structure(0)
+        return caps.get_value(("width", "height")[axis]) / self.size[axis]
+
     def move(self, message):
         x, y = message["x"], message["y"]
         self.target = (x, y)
@@ -487,8 +495,8 @@ class Desktop:
             "NotifyPointerMotionAbsolute",
             "(oa{sv}udd)",
             self.node,
-            float(x - self.origin[0]),
-            float(y - self.origin[1]),
+            float(x - self.origin[0]) * self.stream_scale(0),
+            float(y - self.origin[1]) * self.stream_scale(1),
         )
         self.requested = time.monotonic()
 

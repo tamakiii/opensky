@@ -52,6 +52,7 @@ class PointerTest(unittest.TestCase):
         d.observed = 1
         d.origin = (0, 0)
         d.size = (800, 600)
+        d.sample = None
         d.node = 1
         d.stopping = False
         d.notify = Mock()
@@ -108,6 +109,23 @@ class PointerTest(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             self.desktop.click(self.request)
         self.desktop.notify.assert_not_called()
+
+
+class ScaledMoveTest(unittest.TestCase):
+    def test_motion_uses_stream_pixels(self):
+        d = object.__new__(portal["Desktop"])
+        d.origin = (100, 0)
+        d.size = (800, 600)
+        d.node = 1
+        d.notify = Mock()
+        d.sample = Mock()
+        d.sample.get_caps().get_structure().get_value.side_effect = {
+            "width": 1600,
+            "height": 1200,
+        }.get
+        d.move({"x": 420, "y": 100})
+        self.assertEqual(d.notify.call_args.args[2:], (1, 640.0, 200.0))
+        self.assertEqual(d.target, (420, 100))
 
 
 if __name__ == "__main__":
