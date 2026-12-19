@@ -481,8 +481,6 @@ class Desktop:
         self.activity.settle(time.monotonic(), 0 if message.get("reviewed") else 0.3)
 
     def stream_scale(self, axis):
-        # GNOME takes absolute motion in the stream's pixels, which are
-        # physical pixels on a scaled display; input here is logical.
         if not self.sample:
             return 1.0
         caps = self.sample.get_caps().get_structure(0)
@@ -491,13 +489,16 @@ class Desktop:
     def move(self, message):
         x, y = message["x"], message["y"]
         self.target = (x, y)
-        self.notify(
-            "NotifyPointerMotionAbsolute",
-            "(oa{sv}udd)",
-            self.node,
-            float(x - self.origin[0]) * self.stream_scale(0),
-            float(y - self.origin[1]) * self.stream_scale(1),
-        )
+        dx, dy = float(x - self.origin[0]), float(y - self.origin[1])
+        # On a scaled display, Mutter reads absolute motion in the stream's
+        # physical pixels, but the portal refuses any position beyond the
+        # stream's logical size. So the absolute move stops short at
+        # 1/scale of the way, and relative motion, which is logical,
+        # covers the rest.
+        self.notify("NotifyPointerMotionAbsolute", "(oa{sv}udd)", self.node, dx, dy)
+        rest = (dx - dx / self.stream_scale(0), dy - dy / self.stream_scale(1))
+        if rest != (0.0, 0.0):
+            self.notify("NotifyPointerMotion", "(oa{sv}dd)", *rest)
         self.requested = time.monotonic()
 
     def confirmed(self, target):

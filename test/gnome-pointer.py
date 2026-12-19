@@ -124,8 +124,24 @@ class ScaledMoveTest(unittest.TestCase):
             "height": 1200,
         }.get
         d.move({"x": 420, "y": 100})
-        self.assertEqual(d.notify.call_args.args[2:], (1, 640.0, 200.0))
+        absolute, relative = d.notify.call_args_list
+        # The portal accepts only positions within the logical size.
+        self.assertEqual(absolute.args[0], "NotifyPointerMotionAbsolute")
+        self.assertEqual(absolute.args[2:], (1, 320.0, 100.0))
+        self.assertEqual(relative.args[0], "NotifyPointerMotion")
+        self.assertEqual(relative.args[2:], (160.0, 50.0))
         self.assertEqual(d.target, (420, 100))
+
+    def test_unscaled_motion_is_absolute_only(self):
+        d = object.__new__(portal["Desktop"])
+        d.origin = (0, 0)
+        d.size = (800, 600)
+        d.node = 1
+        d.notify = Mock()
+        d.sample = None
+        d.move({"x": 420, "y": 100})
+        d.notify.assert_called_once()
+        self.assertEqual(d.notify.call_args.args[2:], (1, 420.0, 100.0))
 
 
 if __name__ == "__main__":
