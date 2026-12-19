@@ -369,7 +369,7 @@ class Desktop:
         fd = fds.get(reply.unpack()[0])
         self.pipeline = Gst.parse_launch(
             "pipewiresrc fd=%d path=%d always-copy=true ! "
-            "video/x-raw,format=(string){BGRx,BGRA},max-framerate=30/1 ! "
+            "video/x-raw,format=(string){BGRx,BGRA} ! "
             "appsink name=screen max-buffers=1 drop=true sync=false "
             "emit-signals=true" % (fd, self.node)
         )
