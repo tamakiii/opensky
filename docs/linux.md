@@ -66,6 +66,8 @@ Hyprland can intercept Ctrl + Space and Esc. Run `omarchy menu keybindings --pri
 
 If Opensky is outside your `PATH`, use the absolute path in both bindings. Try the stop shortcut before asking a model to control your desktop.
 
+While Opensky runs, `opensky --ask="<request>"` hands it a request as if it were typed in the bar, and shows the bar. A program such as a voice assistant uses it to pass on what was asked aloud; Opensky still asks before each click and each piece of typing. It does nothing on Wayland-only sessions, and does not start Opensky when it is not running.
+
 ## GNOME on Wayland
 
 Open the AppImage or run `opensky` from the extracted archive. Install the portal dependencies listed above first.

@@ -2462,6 +2462,14 @@ else
       if (!startedAtLogin || barReady) open();
     });
     app.on("second-instance", (_, argv, _cwd, data) => {
+      const asked = argv.find((arg) => arg.startsWith("--ask="));
+      if (asked) {
+        const input = asked.slice("--ask=".length).trim();
+        if (!input || waylandOnly || Boolean(data?.waylandOnly)) return;
+        open();
+        request = input;
+        return void run(input);
+      }
       if (argv.includes("--stop")) {
         stop();
         if (!bar.isDestroyed()) bar.hide();
