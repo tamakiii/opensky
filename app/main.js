@@ -116,6 +116,8 @@ const {
   reviewing,
   reviewCount,
 } = require("./controls/review");
+const { question } = require("./controls/question");
+const { spokenText, synthesize } = require("./speak");
 const { paste } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
 const { createShare, primarySource } = require("./share");
@@ -245,12 +247,25 @@ const status = (text) => {
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
+  if (config.speakReplies) say(spokenText(kind, data));
   ui("end", {
     kind,
     ...(kind === "notice" ? { notice: data } : { text: data }),
   });
   // The practice in setup moves on when a request has worked.
   setup?.ended(kind);
+}
+// Speech that fails stays silent: the words are on the screen anyway.
+let saying = 0;
+async function say(text) {
+  if (!text) return;
+  const turn = ++saying;
+  try {
+    const audio = await synthesize(text, { signal: AbortSignal.timeout(10000) });
+    if (turn === saying) ui("speak", audio);
+  } catch (error) {
+    console.warn("Opensky couldn’t speak:", error.message);
+  }
 }
 // Messages reach us translated. Keep the original to tell what went wrong.
 const originals = new Map();
@@ -332,6 +347,10 @@ const guard = new Guard({
       clicked = false,
       touched = false;
     const spoken = await canHearAnswer(proposal.signal);
+    if (config.speakReplies) {
+      const words = question(proposal, tr, { voice: spoken });
+      say([words.title, spoken ? "Say allow or cancel." : ""].filter(Boolean).join(". "));
+    }
     const front = mac ? keepFront({ read: frontApp, delay }) : null;
     let allowed;
     try {

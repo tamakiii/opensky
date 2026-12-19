@@ -24,7 +24,11 @@ let prefs,
   display,
   opening,
   displayVersion = 0,
-  version = 0;
+  version = 0,
+  // Until then the microphone would hear Opensky's own voice, so its blocks
+  // are dropped.
+  speakingUntil = 0,
+  speaker;
 const video = document.createElement("video");
 video.muted = true;
 
@@ -366,6 +370,7 @@ async function startVoice(automatic) {
       refresh();
     }
     wave.set(loudness(data));
+    if (performance.now() < speakingUntil) return;
     sky.send("audio", data);
   };
   context
@@ -393,6 +398,21 @@ let starting;
 // Stop clears the bar before a startup error shows. Only a new message or
 // request may replace that error.
 let startErrorTimer;
+async function speak(bytes) {
+  try {
+    speaker ??= new AudioContext();
+    const sound = await speaker.decodeAudioData(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    );
+    const source = speaker.createBufferSource();
+    source.buffer = sound;
+    source.connect(speaker.destination);
+    speakingUntil = performance.now() + sound.duration * 1000 + 400;
+    source.start();
+  } catch {
+    speakingUntil = 0;
+  }
+}
 async function beginVoice(automatic = false) {
   if (starting === version) return;
   clearTimeout(startErrorTimer);
@@ -574,6 +594,9 @@ sky.on("ui", async (name, data) => {
       break;
     case "listen":
       if (!voice) beginVoice();
+      break;
+    case "speak":
+      speak(data);
       break;
     case "review":
       // The question has its own window, right on top of the bar.
