@@ -118,6 +118,14 @@ const {
 } = require("./controls/review");
 const { question } = require("./controls/question");
 const { spokenText, synthesize } = require("./speak");
+const {
+  socketPath,
+  listenForAsks,
+  createAskers,
+  endText,
+} = require("./ask-socket");
+const askers = createAskers();
+let asks = null;
 const { paste } = require("./paste");
 const { portalDisplay, portalSource } = require("./gnome");
 const { createShare, primarySource } = require("./share");
@@ -244,9 +252,11 @@ let doingNow = "";
 const status = (text) => {
   doingNow = text;
   ui("status", text);
+  askers.send("status", text);
 };
 // Show how a request ended: “done”, “reply”, “paused”, “missed” or “notice”.
 function end(kind, data) {
+  askers.end(kind, endText(data));
   if (config.speakReplies) say(spokenText(kind, data));
   ui("end", {
     kind,
@@ -261,7 +271,9 @@ async function say(text) {
   if (!text) return;
   const turn = ++saying;
   try {
-    const audio = await synthesize(text, { signal: AbortSignal.timeout(10000) });
+    const audio = await synthesize(text, {
+      signal: AbortSignal.timeout(10000),
+    });
     if (turn === saying) ui("speak", audio);
   } catch (error) {
     console.warn("Opensky couldn’t speak:", error.message);
@@ -346,10 +358,15 @@ const guard = new Guard({
     let keyboard = false,
       clicked = false,
       touched = false;
+    askers.send("review", question(proposal, tr, { voice: false }).title);
     const spoken = await canHearAnswer(proposal.signal);
     if (config.speakReplies) {
       const words = question(proposal, tr, { voice: spoken });
-      say([words.title, spoken ? "Say allow or cancel." : ""].filter(Boolean).join(" "));
+      say(
+        [words.title, spoken ? "Say allow or cancel." : ""]
+          .filter(Boolean)
+          .join(" "),
+      );
     }
     const front = mac ? keepFront({ read: frontApp, delay }) : null;
     let allowed;
@@ -389,6 +406,7 @@ const guard = new Guard({
       // Also when the question couldn't be shown.
       front?.stop();
     }
+    askers.send("reviewed", allowed ? "Allowed" : "Not allowed");
     if (allowed && keyboard && driver.waitForApprovalRelease)
       await waitKeys(driver.waitForApprovalRelease, {
         signal: proposal.signal,
@@ -1166,6 +1184,7 @@ function stop(message = "") {
   globalShortcut.unregister("Escape");
   ui("reset");
   if (message) problem(message);
+  askers.end("stopped", message);
   if (message && listening && config.keepListening)
     relisten = setTimeout(() => ui("listen"), 1500);
 }
@@ -2192,6 +2211,7 @@ ipcMain.on("next", (event, act) => {
   );
 });
 async function run(input) {
+  askers.started();
   acted = false;
   const command = numberCommand(input, numbers.active, config.language);
   if (command === undefined) numbers.clear();
@@ -2461,6 +2481,21 @@ else
       if (setup?.active) return visible ? undefined : setup.returnToWindow();
       if (!startedAtLogin || barReady) open();
     });
+    const file = linux && !waylandOnly && socketPath();
+    if (file)
+      try {
+        asks = listenForAsks({
+          file,
+          onAsk(input, asker) {
+            open();
+            request = input;
+            askers.hold(asker);
+            run(input);
+          },
+        });
+      } catch (e) {
+        console.warn("Opensky couldn’t listen for requests:", e.message);
+      }
     app.on("second-instance", (_, argv, _cwd, data) => {
       const asked = argv.find((arg) => arg.startsWith("--ask="));
       if (asked) {
@@ -2507,6 +2542,7 @@ else
     });
   });
 app.on("will-quit", () => {
+  asks?.close();
   cleanup();
   globalShortcut.unregisterAll();
 });
