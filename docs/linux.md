@@ -68,6 +68,14 @@ If Opensky is outside your `PATH`, use the absolute path in both bindings. Try t
 
 While Opensky runs, `opensky --ask="<request>"` hands it a request as if it were typed in the bar, and shows the bar. A program such as a voice assistant uses it to pass on what was asked aloud; Opensky still asks before each click and each piece of typing. It does nothing on Wayland-only sessions. When Opensky is not running, the launch starts it and the request is not run.
 
+A program that needs to know what became of its request connects instead to the socket `$XDG_RUNTIME_DIR/opensky/ask.sock`, which Opensky opens while it runs, outside Wayland-only sessions. The socket's directory is readable by the user alone. The program sends one line of JSON, `{"request": "..."}`, which runs as if typed in the bar. Opensky answers with one JSON object a line:
+
+- `{"type": "status", "text": ...}` with what the bar says while it works;
+- `{"type": "review", "text": ...}` when it asks on the screen before a click or typing, and `{"type": "reviewed", "text": "Allowed"}` or `"Not allowed"` once answered;
+- last `{"type": "end", "kind": ..., "text": ...}`, with the kind the bar shows (`done`, `reply`, `note`, `notice`, `paused`), `stopped`, `replaced` when another request started first, or `refused` for a line it cannot read. Then it closes the connection.
+
+Nothing sent on the socket can approve a click or typing; the approval stays on the screen.
+
 ## GNOME on Wayland
 
 Open the AppImage or run `opensky` from the extracted archive. Install the portal dependencies listed above first.
